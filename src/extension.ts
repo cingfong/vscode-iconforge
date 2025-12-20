@@ -2,8 +2,10 @@ import * as vscode from 'vscode';
 import { IconLoader } from './utils/iconLoader';
 import { registerCompletionProvider } from './providers/completionProvider';
 import { registerHoverProvider } from './providers/hoverProvider';
+import { registerDecoratorProvider } from './providers/decoratorProvider';
 
 let iconLoader: IconLoader | undefined;
+let outputChannel: vscode.OutputChannel | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
   console.log('IconForge IntelliSense is now active!');
@@ -31,6 +33,7 @@ export async function activate(context: vscode.ExtensionContext) {
   // 註冊 Providers
   registerCompletionProvider(context, iconLoader);
   registerHoverProvider(context, iconLoader);
+  registerDecoratorProvider(context, iconLoader); // 註冊圖示預覽裝飾器
 
   // 註冊指令：重新載入圖示
   context.subscriptions.push(
@@ -41,13 +44,69 @@ export async function activate(context: vscode.ExtensionContext) {
     })
   );
 
-  // 註冊指令：顯示圖示瀏覽器（暫時顯示清單）
+  // 創建共用的輸出頻道
+  outputChannel = vscode.window.createOutputChannel('IconForge');
+  context.subscriptions.push(outputChannel);
+
+  // 註冊指令：顯示圖示瀏覽器
   context.subscriptions.push(
     vscode.commands.registerCommand('iconforge.showIconBrowser', async () => {
       const icons = iconLoader?.getIcons() || [];
-      const iconNames = icons.map(i => i.name).join(', ');
+      const iconsWithPath = icons.filter(i => i.svgPath).length;
+      const iconsWithoutPath = icons.length - iconsWithPath;
+
+      if (!outputChannel) {
+        return;
+      }
+
+      // 清空之前的輸出
+      outputChannel.clear();
+
+      // 顯示摘要資訊
+      outputChannel.appendLine('╔══════════════════════════════════════════════════════╗');
+      outputChannel.appendLine('║           IconForge 圖示資訊                         ║');
+      outputChannel.appendLine('╚══════════════════════════════════════════════════════╝\n');
+      outputChannel.appendLine(`📊 總圖示數量: ${icons.length}`);
+      outputChannel.appendLine(`✅ 有 SVG 預覽: ${iconsWithPath}`);
+      outputChannel.appendLine(`❌ 無 SVG 預覽: ${iconsWithoutPath}`);
+      outputChannel.appendLine('\n' + '─'.repeat(56) + '\n');
+
+      if (icons.length === 0) {
+        outputChannel.appendLine('⚠️  未找到任何圖示');
+        outputChannel.appendLine('\n建議：');
+        outputChannel.appendLine('1. 確保已執行 "iconforge build"');
+        outputChannel.appendLine('2. 檢查 iconforge.config.ts 設定是否正確');
+        outputChannel.appendLine('3. 確認 src/assets/icons 目錄中有 SVG 檔案');
+      } else {
+        // 顯示所有圖示列表
+        outputChannel.appendLine('📋 圖示列表:\n');
+
+        icons.forEach((icon, index) => {
+          if (!outputChannel) {
+            return;
+          }
+
+          const status = icon.svgPath ? '✓' : '✗';
+          const size = icon.size ? `(${(icon.size / 1024).toFixed(2)} KB)` : '';
+          outputChannel.appendLine(`${(index + 1).toString().padStart(3)}. ${status} ${icon.name} ${size}`);
+
+          if (icon.svgPath) {
+            outputChannel.appendLine(`     📁 ${icon.svgPath}`);
+          }
+
+          if ((index + 1) % 10 === 0 && index < icons.length - 1) {
+            outputChannel.appendLine('');
+          }
+        });
+      }
+
+      outputChannel.appendLine('\n' + '─'.repeat(56));
+      outputChannel.appendLine(`\n⏰ 更新時間: ${new Date().toLocaleString('zh-TW')}`);
+      outputChannel.show();
+
+      // 同時顯示簡單的訊息通知
       vscode.window.showInformationMessage(
-        `可用圖示 (${icons.length}): ${iconNames || '無'}`
+        `IconForge: 共 ${icons.length} 個圖示 (${iconsWithPath} 個有預覽)`
       );
     })
   );
