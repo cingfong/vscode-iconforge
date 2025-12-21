@@ -1,0 +1,34 @@
+# 開發相關檔案
+.vscode/**
+.vscode-test/**
+src/**
+node_modules/**
+out/**
+
+# 設定檔案
+.gitignore
+.gitattributes
+tsconfig.json
+.eslintrc.json
+.editorconfig
+.npmrc
+esbuild.js
+
+# 編譯相關
+**/*.map
+**/*.ts
+!dist/extension.js
+
+# 文件
+# (README.md, LICENSE, CHANGELOG.md are included by default)
+
+# 測試相關
+test/**
+**/.DS_Store
+
+# CI/CD
+.github/**
+
+# 其他
+*.vsix
+.git/**

@@ -10,6 +10,11 @@ export class IconLoader {
   private icons: IconInfo[] = [];
   private workspaceRoot: string;
   private watcher?: vscode.FileSystemWatcher;
+  private svgWatcher?: vscode.FileSystemWatcher;
+
+  // 事件發射器：當圖示更新時通知訂閱者
+  private onIconsChangedEmitter = new vscode.EventEmitter<void>();
+  public readonly onIconsChanged = this.onIconsChangedEmitter.event;
 
   constructor(workspaceRoot: string) {
     this.workspaceRoot = workspaceRoot;
@@ -174,9 +179,34 @@ export class IconLoader {
       '**/generated/icons/react/types.ts'
     );
 
-    this.watcher.onDidChange(() => {
-      this.loadIcons();
+    this.watcher.onDidChange(async () => {
+      await this.loadIcons();
+      this.onIconsChangedEmitter.fire();
       vscode.window.showInformationMessage('IconForge: 圖示已更新');
+    });
+
+    // 監聽 SVG 檔案變更
+    this.svgWatcher = vscode.workspace.createFileSystemWatcher(
+      '**/src/assets/icons/*.svg'
+    );
+
+    // SVG 檔案變更時重新載入
+    this.svgWatcher.onDidChange(async () => {
+      await this.loadIcons();
+      this.onIconsChangedEmitter.fire();
+      vscode.window.showInformationMessage('IconForge: SVG 圖示已更新');
+    });
+
+    // SVG 檔案新增時重新載入
+    this.svgWatcher.onDidCreate(async () => {
+      await this.loadIcons();
+      this.onIconsChangedEmitter.fire();
+    });
+
+    // SVG 檔案刪除時重新載入
+    this.svgWatcher.onDidDelete(async () => {
+      await this.loadIcons();
+      this.onIconsChangedEmitter.fire();
     });
   }
 
@@ -185,5 +215,7 @@ export class IconLoader {
    */
   dispose(): void {
     this.watcher?.dispose();
+    this.svgWatcher?.dispose();
+    this.onIconsChangedEmitter.dispose();
   }
 }

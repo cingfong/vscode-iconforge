@@ -10,8 +10,8 @@ export class IconCompletionProvider implements vscode.CompletionItemProvider {
   provideCompletionItems(
     document: vscode.TextDocument,
     position: vscode.Position,
-    token: vscode.CancellationToken,
-    context: vscode.CompletionContext
+    _token: vscode.CancellationToken,
+    _context: vscode.CompletionContext
   ): vscode.CompletionItem[] {
     const lineText = document.lineAt(position).text;
     const linePrefix = lineText.substring(0, position.character);
@@ -24,26 +24,46 @@ export class IconCompletionProvider implements vscode.CompletionItemProvider {
 
     const icons = this.iconLoader.getIcons();
 
-    return icons.map(icon => {
+    return icons.map((icon, index) => {
       const item = new vscode.CompletionItem(
         icon.name,
-        vscode.CompletionItemKind.Value
+        vscode.CompletionItemKind.Variable  // 改用 Variable，可能顯示效果更好
       );
 
-      item.detail = 'IconForge Icon';
+      // 設定顯示標籤（在列表中顯示的文字）
+      item.label = {
+        label: icon.name,
+        description: icon.svgPath ? '✓' : '✗'  // 顯示是否有 SVG
+      };
 
-      // 建立文件說明
+      item.detail = `IconForge Icon${icon.svgPath ? '' : ' (無預覽)'}`;
+
+      // 建立文件說明（選中補全項目時顯示的詳細資訊）
       const docs = new vscode.MarkdownString();
-      docs.appendMarkdown(`**${icon.name}**\n\n`);
+      docs.isTrusted = true; // 允許顯示圖片
+      docs.supportHtml = true; // 允許 HTML
+      docs.supportThemeIcons = true; // 支援主題圖示
 
-      if (icon.size) {
-        docs.appendMarkdown(`📦 Size: ${(icon.size / 1024).toFixed(2)} KB\n\n`);
-      }
+      docs.appendMarkdown(`### 圖示: \`${icon.name}\`\n\n`);
 
+      // 在文件說明中顯示 SVG 預覽
       if (icon.svgPath) {
-        docs.appendMarkdown(`📁 Path: \`${icon.svgPath}\`\n\n`);
+        // 使用 Markdown 語法顯示圖片
+        const imageUri = vscode.Uri.file(icon.svgPath);
+
+        // 嘗試多種圖片顯示方式
+        docs.appendMarkdown(`![preview](${imageUri.toString()}|width=64,height=64)\n\n`);
+
+        docs.appendMarkdown(`📁 路徑: \`${icon.svgPath}\`\n\n`);
+
+        if (icon.size) {
+          docs.appendMarkdown(`📦 大小: ${(icon.size / 1024).toFixed(2)} KB\n\n`);
+        }
+      } else {
+        docs.appendMarkdown(`⚠️ **無 SVG 路徑** - 請確保已執行 \`iconforge build\` 並且圖示檔案存在於 \`src/assets/icons\` 目錄\n\n`);
       }
 
+      docs.appendMarkdown(`---\n\n**使用範例：**\n\n`);
       docs.appendCodeblock(`<Icon name="${icon.name}" size={24} />`, 'tsx');
 
       item.documentation = docs;
@@ -51,8 +71,11 @@ export class IconCompletionProvider implements vscode.CompletionItemProvider {
       // 插入文字
       item.insertText = icon.name;
 
-      // 排序
-      item.sortText = icon.name;
+      // 排序：有 SVG 的排前面
+      item.sortText = `${icon.svgPath ? '0' : '1'}_${icon.name.padStart(50, '0')}`;
+
+      // 設定為高優先級
+      item.preselect = index === 0; // 第一個項目預選
 
       return item;
     });
