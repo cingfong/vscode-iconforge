@@ -2,22 +2,25 @@
 .vscode/**
 .vscode-test/**
 src/**
-node_modules/**/.bin/**
+node_modules/**
+out/**
 
 # 設定檔案
 .gitignore
 .gitattributes
 tsconfig.json
 .eslintrc.json
+.editorconfig
+.npmrc
+esbuild.js
 
 # 編譯相關
 **/*.map
 **/*.ts
-!out/**/*.js
+!dist/extension.js
 
 # 文件
-.editorconfig
-.npmrc
+# (README.md, LICENSE, CHANGELOG.md are included by default)
 
 # 測試相關
 test/**
